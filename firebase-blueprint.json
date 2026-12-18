@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UserStudyProfile": {
+      "title": "UserStudyProfile",
+      "description": "Stores a learner's syllabus text, exam target date, daily study hours, preferred tutor language, and active tutor revision topic.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "syllabusText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 25000,
+          "description": "Raw syllabus topics and module headings entered by the student."
+        },
+        "examDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Target exam date in YYYY-MM-DD format."
+        },
+        "dailyHours": {
+          "type": "number",
+          "description": "Planned daily study hours between 0.5 and 14."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["English", "Hindi", "Marathi"],
+          "description": "Preferred explanation language for AI Tutor prompts."
+        },
+        "activeTutorTopic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Currently focused topic for revision in the AI Tutor."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "syllabusText",
+        "examDate",
+        "dailyHours",
+        "preferredLanguage",
+        "activeTutorTopic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoadmapItem": {
+      "title": "RoadmapItem",
+      "description": "A single scheduled study or revision buffer task in a learner's day-by-day roadmap.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the task owner."
+        },
+        "day": {
+          "type": "integer",
+          "description": "Scheduled study day index starting at 1."
+        },
+        "dateISO": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Scheduled calendar date in YYYY-MM-DD format."
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable date label for the scheduled day."
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Module or chapter name parsed from the syllabus."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Study topic or revision buffer title."
+        },
+        "estimatedHours": {
+          "type": "number",
+          "description": "Estimated hours allocated for this topic."
+        },
+        "isRevision": {
+          "type": "boolean",
+          "description": "Whether this item is a scheduled revision buffer."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the student has marked this task complete."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Deterministic zero-based order within the roadmap."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "day",
+        "dateISO",
+        "dateLabel",
+        "module",
+        "topic",
+        "estimatedHours",
+        "isRevision",
+        "completed",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable record of a completed active-recall quiz attempt and its per-topic breakdown.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "scopeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Quiz scope label (Full Syllabus, module, or focused topic)."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Total number of questions in the quiz."
+        },
+        "percentage": {
+          "type": "integer",
+          "description": "Accuracy percentage (0 to 100)."
+        },
+        "topicResults": {
+          "type": "array",
+          "description": "Bounded per-topic score summary for this attempt."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the quiz was submitted."
+        }
+      },
+      "required": [
+        "ownerId",
+        "scopeLabel",
+        "score",
+        "total",
+        "percentage",
+        "topicResults",
+        "createdAt"
+      ]
+    },
+    "WeakTopic": {
+      "title": "WeakTopic",
+      "description": "Tracks a syllabus topic where the learner scored below 60% and needs revision.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Syllabus topic flagged for revision."
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Module or chapter containing the weak topic."
+        },
+        "lastAccuracy": {
+          "type": "integer",
+          "description": "Most recent quiz accuracy percentage on this topic."
+        },
+        "attempts": {
+          "type": "integer",
+          "description": "Number of quiz attempts covering this weak topic."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first flagged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "topic",
+        "module",
+        "lastAccuracy",
+        "attempts",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudyProfile" },
+      "description": "Private per-user study profile storing syllabus text, exam target, and language preference."
+    },
+    "/users/{userId}/roadmapItems/{itemId}": {
+      "schema": { "$ref": "#/entities/RoadmapItem" },
+      "description": "Subcollection of day-by-day study roadmap checklist items belonging to the user."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Subcollection of immutable active-recall quiz attempt summaries belonging to the user."
+    },
+    "/users/{userId}/weakTopics/{topicId}": {
+      "schema": { "$ref": "#/entities/WeakTopic" },
+      "description": "Subcollection of topics currently flagged below 60% accuracy for targeted revision."
+    }
+  }
+}

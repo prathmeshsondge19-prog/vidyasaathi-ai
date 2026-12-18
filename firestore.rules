@@ -1,0 +1,285 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['English', 'Hindi', 'Marathi'];
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'syllabusText',
+          'examDate',
+          'dailyHours',
+          'preferredLanguage',
+          'activeTutorTopic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'syllabusText',
+          'examDate',
+          'dailyHours',
+          'preferredLanguage',
+          'activeTutorTopic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.syllabusText is string && data.syllabusText.size() <= 25000
+        && isValidDateString(data.examDate)
+        && (data.dailyHours is int || data.dailyHours is float) && data.dailyHours >= 0.5 && data.dailyHours <= 14
+        && isValidLanguage(data.preferredLanguage)
+        && data.activeTutorTopic is string && data.activeTutorTopic.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'day',
+          'dateISO',
+          'dateLabel',
+          'module',
+          'topic',
+          'estimatedHours',
+          'isRevision',
+          'completed',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'day',
+          'dateISO',
+          'dateLabel',
+          'module',
+          'topic',
+          'estimatedHours',
+          'isRevision',
+          'completed',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.day is int && data.day >= 1 && data.day <= 365
+        && isValidDateString(data.dateISO)
+        && data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40
+        && data.module is string && data.module.size() >= 1 && data.module.size() <= 160
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 300
+        && (data.estimatedHours is int || data.estimatedHours is float) && data.estimatedHours >= 0.25 && data.estimatedHours <= 14
+        && data.isRevision is bool
+        && data.completed is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'scopeLabel',
+          'score',
+          'total',
+          'percentage',
+          'topicResults',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'scopeLabel',
+          'score',
+          'total',
+          'percentage',
+          'topicResults',
+          'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.scopeLabel is string && data.scopeLabel.size() >= 1 && data.scopeLabel.size() <= 160
+        && data.score is int && data.score >= 0 && data.score <= 50
+        && data.total is int && data.total >= 1 && data.total <= 50 && data.score <= data.total
+        && data.percentage is int && data.percentage >= 0 && data.percentage <= 100
+        && data.topicResults is list
+        && data.topicResults.size() >= 1
+        && data.topicResults.size() <= 20
+        && data.topicResults[0] is map
+        && data.topicResults[0].keys().hasAll(['topic', 'module', 'correct', 'total', 'accuracy'])
+        && data.topicResults[0].topic is string
+        && data.topicResults[0].topic.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWeakTopic(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'topic',
+          'module',
+          'lastAccuracy',
+          'attempts',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'topic',
+          'module',
+          'lastAccuracy',
+          'attempts',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 300
+        && data.module is string && data.module.size() >= 1 && data.module.size() <= 160
+        && data.lastAccuracy is int && data.lastAccuracy >= 0 && data.lastAccuracy <= 100
+        && data.attempts is int && data.attempts >= 1 && data.attempts <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['syllabusText', 'examDate', 'dailyHours', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['preferredLanguage', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeTutorTopic', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['syllabusText', 'examDate', 'dailyHours', 'preferredLanguage', 'activeTutorTopic', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Roadmap Items
+      match /roadmapItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidRoadmapItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidRoadmapItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: Quiz Attempts (Immutable after creation)
+      match /quizAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(attemptId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isValidQuizAttempt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(attemptId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: Weak Topics
+      match /weakTopics/{topicId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(topicId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isValidWeakTopic(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isValidWeakTopic(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lastAccuracy', 'attempts', 'module', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(topicId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
